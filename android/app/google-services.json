@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "644990337049",
+    "project_id": "testing-app-89744",
+    "storage_bucket": "testing-app-89744.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:644990337049:android:d2a65a3d5675603c862a88",
+        "android_client_info": {
+          "package_name": "com.example.amazing_inventory"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAw3v8D9cqqxcfUyS87wfN1R4k9tcLYOPs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
