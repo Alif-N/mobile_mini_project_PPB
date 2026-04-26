@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:amazing_inventory/firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:amazing_inventory/services/notification_service.dart';
+import 'dart:io';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -19,6 +21,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final namaController = TextEditingController();
   final jumlahController = TextEditingController();
   final kondisiController = TextEditingController();
+  int selectedReminder = 5;
+  String? imagePath;
 
   int? selectedCategoryId;
 
@@ -35,15 +39,19 @@ class _HomeScreenState extends State<HomeScreen> {
     // 1. Reset atau inisialisasi data sebelum dialog muncul
     if (mode != Mode.create && data != null) {
       namaController.text = data['nama'] ?? '';
-      jumlahController.text = data['jumlah'].toString(); // Pastikan string
+      jumlahController.text = data['jumlah'].toString();
       kondisiController.text = data['kondisi'] ?? '';
       selectedCategoryId = (data['categoryId'] as num).toInt();
+      imagePath = data['imageUrl'];
+      selectedReminder = data['reminder'] ?? 5;
     } else {
       // Jika Create, kosongkan field
       namaController.clear();
       jumlahController.clear();
       kondisiController.clear();
       selectedCategoryId = null;
+      selectedReminder = 5;
+      imagePath = null;
     }
 
     bool isReadOnly = mode == Mode.detail;
@@ -57,10 +65,10 @@ class _HomeScreenState extends State<HomeScreen> {
             return AlertDialog(
               title: Text(
                 mode == Mode.create
-                    ? "Create Inventaris"
+                    ? "Create Inventory"
                     : mode == Mode.edit
-                    ? "Edit Inventaris"
-                    : "Detail Inventaris",
+                    ? "Edit Inventory"
+                    : "Detail Inventory",
               ),
               content: SingleChildScrollView(
                 child: Column(
@@ -98,15 +106,18 @@ class _HomeScreenState extends State<HomeScreen> {
                           return DropdownButtonFormField<int>(
                             value: selectedCategoryId,
                             hint: const Text("Pilih Kategori"),
-                            items: categories.map((doc) {
+                            items: snapshot.hasData
+                                ? snapshot.data!.docs.map((doc) {
                               final dataCat = doc.data() as Map<String, dynamic>;
                               return DropdownMenuItem<int>(
-                                value: (dataCat['id'] as num).toInt(), // Simpan ID
-                                child: Text(dataCat['nama']), // Tampilkan Nama
+                                value: (dataCat['id'] as num).toInt(),
+                                child: Text(dataCat['nama']),
                               );
-                            }).toList(),
-                            onChanged: (value) {
-                              // 🔥 Gunakan setDialogState milik StatefulBuilder
+                            }).toList()
+                                : [],
+                            onChanged: isReadOnly
+                                ? null // 🔥 disable saat detail
+                                : (value) {
                               setDialogState(() {
                                 selectedCategoryId = value;
                               });
@@ -115,11 +126,51 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                       ),
 
-                    // Jika mode detail, tampilkan teks kategori saja
-                    if (isReadOnly)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Text("Kategori ID: $selectedCategoryId"),
+                    if (!isReadOnly)
+                      DropdownButtonFormField<int>(
+                        value: selectedReminder,
+                        decoration: const InputDecoration(labelText: "Reminder (detik)"),
+                        items: const [
+                          DropdownMenuItem(value: 5, child: Text("5 detik")),
+                          DropdownMenuItem(value: 10, child: Text("10 detik")),
+                          DropdownMenuItem(value: 15, child: Text("15 detik")),
+                        ],
+                        onChanged: isReadOnly
+                            ? null
+                            : (value) {
+                          setDialogState(() {
+                            selectedReminder = value!;
+                          });
+                        },
+                      ),
+
+                    if (!isReadOnly)
+                      Column(
+                        children: [
+                          if (!isReadOnly)
+                            ElevatedButton.icon(
+                              onPressed: () async {
+                                final result = await Navigator.pushNamed(context, 'camera');
+
+                                if (result != null) {
+                                  setDialogState(() {
+                                    imagePath = result as String;
+                                  });
+                                }
+                              },
+                              icon: const Icon(Icons.camera_alt),
+                              label: const Text("Ambil Foto"),
+                            ),
+
+                          if (imagePath != null && imagePath!.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Image.file(
+                                File(imagePath!),
+                                height: 120,
+                              ),
+                            ),
+                        ],
                       ),
                   ],
                 ),
@@ -142,8 +193,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           jumlah: int.tryParse(jumlahController.text) ?? 0,
                           kondisi: kondisiController.text,
                           categoryId: selectedCategoryId!,
-                          imageUrl: "",
-                        );
+                          imageUrl: imagePath ?? "",
+                        ).then((_) async {
+                          await NotificationService.createNotification(
+                            id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+                            title: 'Reminder Inventory',
+                            body: 'Cek kondisi inventaris "${namaController.text}" sekarang!',
+                            scheduled: true,
+                            interval: Duration(seconds: selectedReminder), // 🔥 dinamis dari user
+                          );
+                        });
                       } else {
                         firestoreService.updateInventory(
                           id: docId!,
