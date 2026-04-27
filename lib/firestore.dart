@@ -4,14 +4,13 @@ class FirestoreService {
   final CollectionReference inventories =
   FirebaseFirestore.instance.collection('inventories');
 
-  // 🔹 CREATE INVENTARIS
   Future<void> addInventory({
     required String nama,
     required int jumlah,
     required String kondisi,
     required int categoryId,
     required String imageUrl,
-    String? location,
+    required String lokasi,
   }) {
     return inventories.add({
       'nama': nama,
@@ -19,19 +18,16 @@ class FirestoreService {
       'kondisi': kondisi,
       'categoryId': categoryId,
       'imageUrl': imageUrl,
-      'location': location,
+      'location': lokasi,
       'createdAt': Timestamp.now(),
       'updatedAt': Timestamp.now(),
-      'lastCheckedAt': Timestamp.now(),
     });
   }
 
-  // 🔹 READ (STREAM REALTIME)
   Stream<QuerySnapshot> getInventories() {
     return inventories.orderBy('createdAt', descending: true).snapshots();
   }
 
-  // 🔹 UPDATE INVENTARIS
   Future<void> updateInventory({
     required String id,
     required String nama,
@@ -39,7 +35,7 @@ class FirestoreService {
     required String kondisi,
     required int categoryId,
     required String imageUrl,
-    String? location,
+    required String lokasi,
   }) {
     return inventories.doc(id).update({
       'nama': nama,
@@ -47,13 +43,11 @@ class FirestoreService {
       'kondisi': kondisi,
       'categoryId': categoryId,
       'imageUrl': imageUrl,
-      'location': location,
+      'location': lokasi,
       'updatedAt': Timestamp.now(),
-      'lastCheckedAt': Timestamp.now(), // penting untuk notif
     });
   }
 
-  // 🔹 DELETE INVENTARIS
   Future<void> deleteInventory(String id) {
     return inventories.doc(id).delete();
   }
