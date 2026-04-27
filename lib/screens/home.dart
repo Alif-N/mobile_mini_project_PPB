@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:amazing_inventory/firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:amazing_inventory/services/notification_service.dart';
 import 'dart:io';
 
 class HomeScreen extends StatefulWidget {
@@ -150,12 +151,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                     ),
-                    onPressed: () {
+                    onPressed: () async {
                       if (selectedCategoryId == null ||
                           namaController.text.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text("Lengkapi data!")),
+                          const SnackBar(content: Text("Lengkapi data!")),
                         );
                         return;
                       }
@@ -163,24 +163,37 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (mode == Mode.create) {
                         firestoreService.addInventory(
                           nama: namaController.text,
-                          jumlah:
-                          int.tryParse(jumlahController.text) ?? 0,
+                          jumlah: int.tryParse(jumlahController.text) ?? 0,
                           kondisi: kondisiController.text,
                           lokasi: lokasiController.text,
                           categoryId: selectedCategoryId!,
                           imageUrl: imagePath ?? "",
                         );
+
+                        await NotificationService.createNotification(
+                          id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+                          title: "Inventaris Berhasil Disimpan",
+                          body:
+                          "${namaController.text} telah ditambahkan. Anda akan diingatkan untuk melakukan pengecekan dalam $selectedReminder detik.",
+                        );
+
+                        await NotificationService.createNotification(
+                          id: DateTime.now().millisecondsSinceEpoch ~/ 1000 + 1,
+                          title: "Pengingat Inventaris",
+                          body:
+                          "Saatnya melakukan pengecekan pada ${namaController.text}.",
+                          scheduled: true,
+                          interval: Duration(seconds: selectedReminder),
+                        );
                       } else {
                         firestoreService.updateInventory(
                           id: docId!,
                           nama: namaController.text,
-                          jumlah:
-                          int.tryParse(jumlahController.text) ?? 0,
+                          jumlah: int.tryParse(jumlahController.text) ?? 0,
                           kondisi: kondisiController.text,
                           lokasi: lokasiController.text,
                           categoryId: selectedCategoryId!,
-                          imageUrl:
-                          imagePath ?? data?['imageUrl'] ?? "",
+                          imageUrl: imagePath ?? data?['imageUrl'] ?? "",
                         );
                       }
 
@@ -225,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
         return DropdownButtonFormField<int>(
           value: selectedCategoryId,
-          hint: const Text("Pilih Kategori"),
+          hint: const Text("Select Category"),
           items: snapshot.data!.docs.map((doc) {
             final data = doc.data() as Map<String, dynamic>;
             return DropdownMenuItem<int>(
@@ -263,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
         return Align(
           alignment: Alignment.centerLeft,
-          child: Text("Kategori: $categoryName"),
+          child: Text("Category: $categoryName"),
         );
       },
     );
