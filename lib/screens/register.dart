@@ -36,7 +36,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email: _emailController.text,
         password: _passwordController.text,
       );
-      navigateLogin();
+
+      navigateLogin(); // atau langsung ke home kalau mau auto login
     } on FirebaseAuthException catch (e) {
       setState(() {
         _errorCode = e.code;
@@ -50,47 +51,124 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryColor = Colors.blue;
+
     return Scaffold(
+      backgroundColor: Colors.grey[100],
       appBar: AppBar(
         title: const Text('Register'),
         centerTitle: true,
+        backgroundColor: primaryColor,
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Center(
           child: ListView(
             children: [
-              const SizedBox(height: 48),
-              Icon(Icons.lock_outline, size: 100, color: Colors.blue[200]),
-              const SizedBox(height: 48),
+              const SizedBox(height: 40),
+
+              // ICON
+              Icon(Icons.app_registration,
+                  size: 90, color: primaryColor),
+
+              const SizedBox(height: 16),
+
+              // TITLE
+              Text(
+                'Amazing Inventory',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: primaryColor,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              // SUBTITLE
+              const Text(
+                'Create your account',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey),
+              ),
+
+              const SizedBox(height: 40),
+
+              // EMAIL
               TextField(
                 controller: _emailController,
-                decoration: const InputDecoration(label: Text('Email')),
+                decoration: InputDecoration(
+                  labelText: 'Email',
+                  prefixIcon: const Icon(Icons.email),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
+
+              const SizedBox(height: 16),
+
+              // PASSWORD
               TextField(
                 controller: _passwordController,
                 obscureText: true,
-                decoration: const InputDecoration(label: Text('Password')),
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: const Icon(Icons.lock),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
-              const SizedBox(height: 24),
-              _errorCode != ""
-                  ? Column(
-                children: [Text(_errorCode), const SizedBox(height: 24)],
-              )
-                  : const SizedBox(height: 0),
-              OutlinedButton(
-                onPressed: register,
-                child: _isLoading
-                    ? const CircularProgressIndicator()
-                    : const Text('Register'),
+
+              const SizedBox(height: 20),
+
+              // ERROR
+              if (_errorCode.isNotEmpty)
+                Column(
+                  children: [
+                    Text(
+                      _errorCode,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+
+              // BUTTON
+              SizedBox(
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : register,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryColor,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: _isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text(
+                    'Register',
+                    style: TextStyle(fontSize: 16),
+                  ),
+                ),
               ),
+
+              const SizedBox(height: 16),
+
+              // LOGIN LINK
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Text('Already have an account?'),
                   TextButton(
                     onPressed: navigateLogin,
-                    child: const Text('Login'),
+                    child: Text(
+                      'Login',
+                      style: TextStyle(color: primaryColor),
+                    ),
                   )
                 ],
               )

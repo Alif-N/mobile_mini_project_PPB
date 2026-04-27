@@ -21,12 +21,13 @@ class _HomeScreenState extends State<HomeScreen> {
   final jumlahController = TextEditingController();
   final kondisiController = TextEditingController();
   final lokasiController = TextEditingController();
+
   int selectedReminder = 5;
   String? imagePath;
-
   int? selectedCategoryId;
 
-  // 🔥 ambil kategori dari firestore
+  final primaryColor = Colors.blue;
+
   Stream<QuerySnapshot> getCategories() {
     return FirebaseFirestore.instance.collection('categories').snapshots();
   }
@@ -62,107 +63,42 @@ class _HomeScreenState extends State<HomeScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               title: Text(
                 mode == Mode.create
                     ? "Create Inventory"
                     : mode == Mode.edit
                     ? "Edit Inventory"
                     : "Detail Inventory",
+                style: TextStyle(color: primaryColor),
               ),
               content: SingleChildScrollView(
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextField(
-                      controller: namaController,
-                      readOnly: isReadOnly,
-                      decoration:
-                      const InputDecoration(labelText: "Inventory Name"),
-                    ),
-                    TextField(
-                      controller: jumlahController,
-                      readOnly: isReadOnly,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: "Quantity"),
-                    ),
-                    TextField(
-                      controller: kondisiController,
-                      readOnly: isReadOnly,
-                      decoration:
-                      const InputDecoration(labelText: "Condition"),
-                    ),
-                    TextField(
-                      controller: lokasiController,
-                      readOnly: isReadOnly,
-                      decoration:
-                      const InputDecoration(labelText: "Inventory Location"),
-                    ),
+                    _buildTextField("Inventory Name", namaController,
+                        readOnly: isReadOnly),
+                    _buildTextField("Quantity", jumlahController,
+                        readOnly: isReadOnly, isNumber: true),
+                    _buildTextField("Condition", kondisiController,
+                        readOnly: isReadOnly),
+                    _buildTextField("Location", lokasiController,
+                        readOnly: isReadOnly),
 
                     const SizedBox(height: 10),
 
-                    /// 🔥 DETAIL MODE → TAMPILKAN NAMA KATEGORI
-                    if (isReadOnly)
-                      StreamBuilder<QuerySnapshot>(
-                        stream: getCategories(),
-                        builder: (context, snapshot) {
-                          if (!snapshot.hasData) return const SizedBox();
-
-                          final categories = snapshot.data!.docs;
-
-                          final filtered = categories.where((doc) {
-                            final data = doc.data() as Map<String, dynamic>;
-                            return data['id'] == selectedCategoryId;
-                          }).toList();
-
-                          final categoryName = filtered.isNotEmpty
-                              ? (filtered.first.data() as Map<String, dynamic>)['nama']
-                              : '-';
-
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text("Kategori: $categoryName"),
-                            ),
-                          );
-                        },
-                      ),
-
-                    /// 🔥 CREATE / EDIT → DROPDOWN
+                    /// CATEGORY
                     if (!isReadOnly)
-                      StreamBuilder<QuerySnapshot>(
-                        stream: getCategories(),
-                        builder: (context, snapshot) {
-                          if (!snapshot.hasData) {
-                            return const CircularProgressIndicator();
-                          }
+                      _buildCategoryDropdown(setDialogState)
+                    else
+                      _buildCategoryDetail(),
 
-                          return DropdownButtonFormField<int>(
-                            value: selectedCategoryId,
-                            hint: const Text("Pilih Kategori"),
-                            items: snapshot.data!.docs.map((doc) {
-                              final dataCat =
-                              doc.data() as Map<String, dynamic>;
-                              return DropdownMenuItem<int>(
-                                value: (dataCat['id'] as num).toInt(),
-                                child: Text(dataCat['nama']),
-                              );
-                            }).toList(),
-                            onChanged: (value) {
-                              setDialogState(() {
-                                selectedCategoryId = value;
-                              });
-                            },
-                          );
-                        },
-                      ),
-
-                    /// 🔥 REMINDER (HANYA CREATE / EDIT)
+                    /// REMINDER
                     if (!isReadOnly)
                       DropdownButtonFormField<int>(
                         value: selectedReminder,
                         decoration: const InputDecoration(
-                            labelText: "Reminder (detik)"),
+                            labelText: "Reminder"),
                         items: const [
                           DropdownMenuItem(value: 5, child: Text("5 detik")),
                           DropdownMenuItem(value: 10, child: Text("10 detik")),
@@ -177,9 +113,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     const SizedBox(height: 10),
 
-                    /// 🔥 BUTTON CAMERA (HANYA CREATE / EDIT)
+                    /// CAMERA
                     if (!isReadOnly)
                       ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryColor,
+                        ),
                         onPressed: () async {
                           final result =
                           await Navigator.pushNamed(context, 'camera');
@@ -194,8 +133,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         label: const Text("Ambil Foto"),
                       ),
 
-                    /// 🔥 PREVIEW GAMBAR (SEMUA MODE)
-                    if (imagePath != null && imagePath!.isNotEmpty)
+                    /// IMAGE PREVIEW
+                    if (imagePath != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 10),
                         child: imagePath!.startsWith('http')
@@ -205,17 +144,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-
               actions: [
-                if (mode != Mode.detail)
-                  MaterialButton(
+                if (!isReadOnly)
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                    ),
                     onPressed: () {
                       if (selectedCategoryId == null ||
                           namaController.text.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                              content:
-                              Text("Lengkapi data dan kategori!")),
+                              content: Text("Lengkapi data!")),
                         );
                         return;
                       }
@@ -246,8 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                       Navigator.pop(context);
                     },
-                    child: Text(
-                        mode == Mode.create ? "Create" : "Update"),
+                    child: Text(mode == Mode.create ? "Create" : "Update"),
                   ),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
@@ -256,6 +195,75 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             );
           },
+        );
+      },
+    );
+  }
+
+  Widget _buildTextField(String label, TextEditingController controller,
+      {bool readOnly = false, bool isNumber = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: controller,
+        readOnly: readOnly,
+        keyboardType: isNumber ? TextInputType.number : null,
+        decoration: InputDecoration(
+          labelText: label,
+          border:
+          OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryDropdown(Function setDialogState) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: getCategories(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const CircularProgressIndicator();
+
+        return DropdownButtonFormField<int>(
+          value: selectedCategoryId,
+          hint: const Text("Pilih Kategori"),
+          items: snapshot.data!.docs.map((doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            return DropdownMenuItem<int>(
+              value: (data['id'] as num).toInt(),
+              child: Text(data['nama']),
+            );
+          }).toList(),
+          onChanged: (value) {
+            setDialogState(() {
+              selectedCategoryId = value;
+            });
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildCategoryDetail() {
+    return StreamBuilder<QuerySnapshot>(
+      stream: getCategories(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox();
+
+        final categories = snapshot.data!.docs;
+
+        final filtered = categories.where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          return data['id'] == selectedCategoryId;
+        }).toList();
+
+        final categoryName = filtered.isNotEmpty
+            ? (filtered.first.data()
+        as Map<String, dynamic>)['nama']
+            : '-';
+
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: Text("Kategori: $categoryName"),
         );
       },
     );
@@ -271,90 +279,104 @@ class _HomeScreenState extends State<HomeScreen> {
         final user = authSnapshot.data!;
 
         return Scaffold(
-          appBar: AppBar(title: const Text("Inventory App")),
+          appBar: AppBar(
+            title: const Text("Amazing Inventory"),
+            backgroundColor: primaryColor,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.logout),
+                onPressed: () =>
+                    FirebaseAuth.instance.signOut(),
+              )
+            ],
+          ),
 
           floatingActionButton: FloatingActionButton(
+            backgroundColor: primaryColor,
             onPressed: () {
               openInventoryBox(mode: Mode.create);
             },
             child: const Icon(Icons.add),
           ),
 
-          body: Column(
-            children: [
-              Expanded(
-                child: StreamBuilder<QuerySnapshot>(
-                  stream: firestoreService.getInventories(),
-                  builder: (context, snapshot) {
-                    if (!snapshot.hasData) {
-                      return const Center(child: Text("No data"));
-                    }
+          body: StreamBuilder<QuerySnapshot>(
+            stream: firestoreService.getInventories(),
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-                    var list = snapshot.data!.docs;
+              var list = snapshot.data!.docs;
 
-                    return ListView.builder(
-                      itemCount: list.length,
-                      itemBuilder: (context, index) {
-                        var doc = list[index];
-                        var data =
-                        doc.data() as Map<String, dynamic>;
+              if (list.isEmpty) {
+                return const Center(child: Text("No inventory yet"));
+              }
 
-                        return ListTile(
-                          title: Text(data['nama']),
-                          subtitle: Text(
-                              "Jumlah: ${data['jumlah']} | Kondisi: ${data['kondisi']} | Category: ${data['categoryId']}"),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.visibility),
-                                onPressed: () {
-                                  openInventoryBox(
-                                    mode: Mode.detail,
-                                    data: data,
-                                  );
-                                },
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.edit),
-                                onPressed: () {
-                                  openInventoryBox(
-                                    mode: Mode.edit,
-                                    docId: doc.id,
-                                    data: data,
-                                  );
-                                },
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete),
-                                onPressed: () {
-                                  firestoreService
-                                      .deleteInventory(doc.id);
-                                },
-                              ),
-                            ],
+              return ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: list.length,
+                itemBuilder: (context, index) {
+                  var doc = list[index];
+                  var data = doc.data() as Map<String, dynamic>;
+
+                  return Card(
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    elevation: 3,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: ListTile(
+                      title: Text(
+                        data['nama'],
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                          "Qty: ${data['jumlah']} | ${data['kondisi']}"),
+                      leading: const Icon(Icons.inventory),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.visibility),
+                            onPressed: () {
+                              openInventoryBox(
+                                mode: Mode.detail,
+                                data: data,
+                              );
+                            },
                           ),
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-
-              Container(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    Text("Login: ${user.email}"),
-                    ElevatedButton(
-                      onPressed: () =>
-                          FirebaseAuth.instance.signOut(),
-                      child: const Text("Logout"),
+                          IconButton(
+                            icon: const Icon(Icons.edit),
+                            onPressed: () {
+                              openInventoryBox(
+                                mode: Mode.edit,
+                                docId: doc.id,
+                                data: data,
+                              );
+                            },
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete),
+                            onPressed: () {
+                              firestoreService
+                                  .deleteInventory(doc.id);
+                            },
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  );
+                },
+              );
+            },
+          ),
+
+          bottomNavigationBar: Container(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              "Login: ${user.email}",
+              textAlign: TextAlign.center,
+            ),
           ),
         );
       },
