@@ -105,8 +105,10 @@ class NotificationService {
       ),
       actionButtons: actionButtons,
       schedule: scheduled
-          ? NotificationCalendar.fromDate(
-        date: DateTime.now().add(interval!),
+          ? NotificationInterval(
+        interval: interval!,
+        timeZone: await AwesomeNotifications().getLocalTimeZoneIdentifier(),
+        preciseAlarm: true,
       )
           : null,
     );
