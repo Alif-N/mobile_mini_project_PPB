@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:amazing_inventory/firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:amazing_inventory/services/notification_service.dart';
 import 'dart:io';
 
 class HomeScreen extends StatefulWidget {
@@ -21,6 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final namaController = TextEditingController();
   final jumlahController = TextEditingController();
   final kondisiController = TextEditingController();
+  final lokasiController = TextEditingController();
   int selectedReminder = 5;
   String? imagePath;
 
@@ -36,19 +36,19 @@ class _HomeScreenState extends State<HomeScreen> {
     String? docId,
     Map<String, dynamic>? data,
   }) {
-    // 1. Reset atau inisialisasi data sebelum dialog muncul
     if (mode != Mode.create && data != null) {
       namaController.text = data['nama'] ?? '';
       jumlahController.text = data['jumlah'].toString();
       kondisiController.text = data['kondisi'] ?? '';
+      lokasiController.text = data['location'] ?? '';
       selectedCategoryId = (data['categoryId'] as num).toInt();
       imagePath = data['imageUrl'];
       selectedReminder = data['reminder'] ?? 5;
     } else {
-      // Jika Create, kosongkan field
       namaController.clear();
       jumlahController.clear();
       kondisiController.clear();
+      lokasiController.clear();
       selectedCategoryId = null;
       selectedReminder = 5;
       imagePath = null;
@@ -59,7 +59,6 @@ class _HomeScreenState extends State<HomeScreen> {
     showDialog(
       context: context,
       builder: (context) {
-        // 🔥 GUNAKAN StatefulBuilder agar UI di dalam dialog bisa di-update
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
@@ -77,22 +76,59 @@ class _HomeScreenState extends State<HomeScreen> {
                     TextField(
                       controller: namaController,
                       readOnly: isReadOnly,
-                      decoration: const InputDecoration(labelText: "Nama Barang"),
+                      decoration:
+                      const InputDecoration(labelText: "Inventory Name"),
                     ),
                     TextField(
                       controller: jumlahController,
                       readOnly: isReadOnly,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: "Jumlah"),
+                      decoration: const InputDecoration(labelText: "Quantity"),
                     ),
                     TextField(
                       controller: kondisiController,
                       readOnly: isReadOnly,
-                      decoration: const InputDecoration(labelText: "Kondisi"),
+                      decoration:
+                      const InputDecoration(labelText: "Condition"),
                     ),
+                    TextField(
+                      controller: lokasiController,
+                      readOnly: isReadOnly,
+                      decoration:
+                      const InputDecoration(labelText: "Inventory Location"),
+                    ),
+
                     const SizedBox(height: 10),
 
-                    // 🔥 DROPDOWN DARI FIRESTORE
+                    /// 🔥 DETAIL MODE → TAMPILKAN NAMA KATEGORI
+                    if (isReadOnly)
+                      StreamBuilder<QuerySnapshot>(
+                        stream: getCategories(),
+                        builder: (context, snapshot) {
+                          if (!snapshot.hasData) return const SizedBox();
+
+                          final categories = snapshot.data!.docs;
+
+                          final filtered = categories.where((doc) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            return data['id'] == selectedCategoryId;
+                          }).toList();
+
+                          final categoryName = filtered.isNotEmpty
+                              ? (filtered.first.data() as Map<String, dynamic>)['nama']
+                              : '-';
+
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text("Kategori: $categoryName"),
+                            ),
+                          );
+                        },
+                      ),
+
+                    /// 🔥 CREATE / EDIT → DROPDOWN
                     if (!isReadOnly)
                       StreamBuilder<QuerySnapshot>(
                         stream: getCategories(),
@@ -101,23 +137,18 @@ class _HomeScreenState extends State<HomeScreen> {
                             return const CircularProgressIndicator();
                           }
 
-                          var categories = snapshot.data!.docs;
-
                           return DropdownButtonFormField<int>(
                             value: selectedCategoryId,
                             hint: const Text("Pilih Kategori"),
-                            items: snapshot.hasData
-                                ? snapshot.data!.docs.map((doc) {
-                              final dataCat = doc.data() as Map<String, dynamic>;
+                            items: snapshot.data!.docs.map((doc) {
+                              final dataCat =
+                              doc.data() as Map<String, dynamic>;
                               return DropdownMenuItem<int>(
                                 value: (dataCat['id'] as num).toInt(),
                                 child: Text(dataCat['nama']),
                               );
-                            }).toList()
-                                : [],
-                            onChanged: isReadOnly
-                                ? null // 🔥 disable saat detail
-                                : (value) {
+                            }).toList(),
+                            onChanged: (value) {
                               setDialogState(() {
                                 selectedCategoryId = value;
                               });
@@ -126,63 +157,65 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                       ),
 
+                    /// 🔥 REMINDER (HANYA CREATE / EDIT)
                     if (!isReadOnly)
                       DropdownButtonFormField<int>(
                         value: selectedReminder,
-                        decoration: const InputDecoration(labelText: "Reminder (detik)"),
+                        decoration: const InputDecoration(
+                            labelText: "Reminder (detik)"),
                         items: const [
                           DropdownMenuItem(value: 5, child: Text("5 detik")),
                           DropdownMenuItem(value: 10, child: Text("10 detik")),
                           DropdownMenuItem(value: 15, child: Text("15 detik")),
                         ],
-                        onChanged: isReadOnly
-                            ? null
-                            : (value) {
+                        onChanged: (value) {
                           setDialogState(() {
                             selectedReminder = value!;
                           });
                         },
                       ),
 
+                    const SizedBox(height: 10),
+
+                    /// 🔥 BUTTON CAMERA (HANYA CREATE / EDIT)
                     if (!isReadOnly)
-                      Column(
-                        children: [
-                          if (!isReadOnly)
-                            ElevatedButton.icon(
-                              onPressed: () async {
-                                final result = await Navigator.pushNamed(context, 'camera');
+                      ElevatedButton.icon(
+                        onPressed: () async {
+                          final result =
+                          await Navigator.pushNamed(context, 'camera');
 
-                                if (result != null) {
-                                  setDialogState(() {
-                                    imagePath = result as String;
-                                  });
-                                }
-                              },
-                              icon: const Icon(Icons.camera_alt),
-                              label: const Text("Ambil Foto"),
-                            ),
+                          if (result != null) {
+                            setDialogState(() {
+                              imagePath = result as String;
+                            });
+                          }
+                        },
+                        icon: const Icon(Icons.camera_alt),
+                        label: const Text("Ambil Foto"),
+                      ),
 
-                          if (imagePath != null && imagePath!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 10),
-                              child: Image.file(
-                                File(imagePath!),
-                                height: 120,
-                              ),
-                            ),
-                        ],
+                    /// 🔥 PREVIEW GAMBAR (SEMUA MODE)
+                    if (imagePath != null && imagePath!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: imagePath!.startsWith('http')
+                            ? Image.network(imagePath!, height: 120)
+                            : Image.file(File(imagePath!), height: 120),
                       ),
                   ],
                 ),
               ),
+
               actions: [
                 if (mode != Mode.detail)
                   MaterialButton(
                     onPressed: () {
-                      if (selectedCategoryId == null || namaController.text.isEmpty) {
-                        // Tambahkan validasi sederhana
+                      if (selectedCategoryId == null ||
+                          namaController.text.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text("Lengkapi data dan kategori!")),
+                          const SnackBar(
+                              content:
+                              Text("Lengkapi data dan kategori!")),
                         );
                         return;
                       }
@@ -190,33 +223,31 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (mode == Mode.create) {
                         firestoreService.addInventory(
                           nama: namaController.text,
-                          jumlah: int.tryParse(jumlahController.text) ?? 0,
+                          jumlah:
+                          int.tryParse(jumlahController.text) ?? 0,
                           kondisi: kondisiController.text,
+                          lokasi: lokasiController.text,
                           categoryId: selectedCategoryId!,
                           imageUrl: imagePath ?? "",
-                        ).then((_) async {
-                          await NotificationService.createNotification(
-                            id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-                            title: 'Reminder Inventory',
-                            body: 'Cek kondisi inventaris "${namaController.text}" sekarang!',
-                            scheduled: true,
-                            interval: Duration(seconds: selectedReminder), // 🔥 dinamis dari user
-                          );
-                        });
+                        );
                       } else {
                         firestoreService.updateInventory(
                           id: docId!,
                           nama: namaController.text,
-                          jumlah: int.tryParse(jumlahController.text) ?? 0,
+                          jumlah:
+                          int.tryParse(jumlahController.text) ?? 0,
                           kondisi: kondisiController.text,
+                          lokasi: lokasiController.text,
                           categoryId: selectedCategoryId!,
-                          imageUrl: "",
+                          imageUrl:
+                          imagePath ?? data?['imageUrl'] ?? "",
                         );
                       }
 
                       Navigator.pop(context);
                     },
-                    child: Text(mode == Mode.create ? "Create" : "Update"),
+                    child: Text(
+                        mode == Mode.create ? "Create" : "Update"),
                   ),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
